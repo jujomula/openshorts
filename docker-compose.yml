@@ -1,26 +1,34 @@
+
 services:
   backend:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: openshorts-backend
+    restart: unless-stopped
     ports:
       - "8000:8000"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      MAX_CONCURRENT_JOBS: "1"
+      FFMPEG_THREADS: "2"
     volumes:
-      - .:/app
-      - /app/__pycache__
-      - ./output:/app/output
-    restart: unless-stopped
+      - openshorts_uploads:/app/uploads
+      - openshorts_output:/app/output
+      - openshorts_cache:/app/.cache/huggingface
+      - openshorts_yolo:/tmp/Ultralytics
+    depends_on:
+      - renderer
 
   frontend:
     build:
       context: ./dashboard
+      dockerfile: Dockerfile
       target: dev
     container_name: openshorts-frontend
+    restart: unless-stopped
     ports:
       - "5175:5173"
-    volumes:
-      - ./dashboard:/app
-      - /app/node_modules
-    restart: unless-stopped
     depends_on:
       - backend
 
@@ -29,14 +37,18 @@ services:
       context: .
       dockerfile: render-service/Dockerfile
     container_name: openshorts-renderer
-    ports:
-      - "3100:3100"
-    volumes:
-      - ./output:/output
-    environment:
-      - REMOTION_BUNDLE_PATH=/app/remotion
-      - OUTPUT_DIR=/output
-      - PORT=3100
     restart: unless-stopped
-    depends_on:
-      - backend
+    environment:
+      REMOTION_BUNDLE_PATH: /app/remotion
+      OUTPUT_DIR: /output
+      PORT: "3100"
+    volumes:
+      - openshorts_output:/output
+    expose:
+      - "3100"
+
+volumes:
+  openshorts_uploads:
+  openshorts_output:
+  openshorts_cache:
+  openshorts_yolo:
