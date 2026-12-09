@@ -40,14 +40,21 @@ RUN if [ "$GPU" != "1" ]; then \
 # on the CPU. So the GPU build writes onnxruntime-gpu again on top (same
 # version, from the lock) and fails unless the CUDA provider is compiled in.
 # get_available_providers() lists what the build has, no GPU needed at build time.
-RUN if [ "$GPU" = "1" ]; then LOCK=requirements-gpu.lock; else LOCK=requirements-cpu.lock; fi \
- && pip install --no-cache-dir --no-deps -r "$LOCK" \
- && if [ "$GPU" = "1" ]; then \
-      pip install --no-cache-dir --no-deps --force-reinstall \
-        "$(grep -E '^onnxruntime-gpu==' requirements-gpu.lock)" \
-      && python -c "import onnxruntime as o, sys; p = o.get_available_providers(); print('onnxruntime providers:', p); sys.exit('CUDAExecutionProvider' not in p)"; \
+
+ARG GPU=0
+
+RUN if [ "$GPU" = "1" ]; then \
+    LOCK=requirements-gpu.lock; \
+    else LOCK=requirements-cpu.lock; \
     fi \
-pip check -v && pip install --no-index --no-deps -r requirements.txt -r requirements-billing.txt
+    && pip install --no-cache-dir --no-deps -r "$LOCK" \
+    && if [ "$GPU" = "1" ]; then \
+        pip install --no-cache-dir --no-deps --force-reinstall \
+        "$(grep -E '^onnxruntime-gpu==' requirements-gpu.lock)" \
+        && python -c "import onnxruntime as o, sys; sys.exit('CUDA provider missing' if 'CUDAExecutionProvider' not in o.get_available_providers() else 0)"; \
+    fi \
+    && pip check -v \
+    && pip install --no-index --no-deps -q -r requirements.txt -r requirements-billing.txt
 # osrender (osrender/, Rust): renders a reframed clip in one pass on the GPU
 # (gpu_render.py). Only GPU builds compile it; the CPU image ships without it
 # and renders through ffmpeg. It links the same Debian FFmpeg libraries the
