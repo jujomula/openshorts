@@ -52,9 +52,12 @@ RUN if [ "$GPU" = "1" ]; then \
         pip install --no-cache-dir --no-deps --force-reinstall \
         "$(grep -E '^onnxruntime-gpu==' requirements-gpu.lock)" \
         && python -c "import onnxruntime as o, sys; sys.exit('CUDA provider missing' if 'CUDAExecutionProvider' not in o.get_available_providers() else 0)"; \
-    fi \
-    && pip check -v \
-    && pip install --no-index --no-deps -q -r requirements.txt -r requirements-billing.txt
+    fi
+
+RUN pip check -v
+
+RUN pip install --no-index --no-deps -q -r requirements.txt -r requirements-billing.txt
+
 # osrender (osrender/, Rust): renders a reframed clip in one pass on the GPU
 # (gpu_render.py). Only GPU builds compile it; the CPU image ships without it
 # and renders through ffmpeg. It links the same Debian FFmpeg libraries the
