@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        GPU: "0"
     container_name: openshorts-backend
     restart: unless-stopped
     ports:
